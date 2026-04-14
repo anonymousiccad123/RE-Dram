@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EnforcedFunction Name="bank_cmd_enf">
+	<Interface>
+		<Input Name="cmd_type" Type="uint8_t" Constant="false" Comment=""></Input>
+		<Input Name="cmd_valid" Type="bool" Constant="false" Comment=""></Input>
+		<Input Name="row" Type="int32_t" Constant="false" Comment=""></Input>
+		<Output Name="cmd_allowed" Type="bool" Constant="false" Comment=""></Output>
+		<Output Name="violation_code" Type="uint8_t" Constant="false" Comment=""></Output>
+	</Interface>
+	<Policy Name="samebank">
+		<InternalVars>
+			<VarDeclaration Name="tRCD" Type="uint16_t" Constant="false" InitialValue="12" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRAS" Type="uint16_t" Constant="false" InitialValue="28" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRP" Type="uint16_t" Constant="false" InitialValue="12" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRC" Type="uint16_t" Constant="false" InitialValue="40" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tWR" Type="uint16_t" Constant="false" InitialValue="12" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRTP" Type="uint16_t" Constant="false" InitialValue="8" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceACT" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceRD" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceWR" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sincePRE" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="open_row" Type="int32_t" Constant="false" InitialValue="-1" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_ACT" Type="uint8_t" Constant="false" InitialValue="1" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_RD" Type="uint8_t" Constant="false" InitialValue="2" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_WR" Type="uint8_t" Constant="false" InitialValue="3" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_PRE" Type="uint8_t" Constant="false" InitialValue="4" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_RD_AP" Type="uint8_t" Constant="false" InitialValue="5" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_WR_AP" Type="uint8_t" Constant="false" InitialValue="6" Comment=""></VarDeclaration>
+		</InternalVars>
+		<Machine>
+			<PState>closed</PState>
+			<PState>open</PState>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( !cmd_valid )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = 0 )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>9</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>9</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD_AP )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>9</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR_AP )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>9</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_PRE )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>9</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sincePRE &lt; tRP )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>5</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sincePRE &gt;= tRP and sinceACT &lt; tRC )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>6</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>closed</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sincePRE &gt;= tRP and sinceACT &gt;= tRC )</Condition>
+				<Expressions>
+					<VarName>sinceACT</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>open_row</VarName>
+					<Value>row</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( !cmd_valid )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = 0 )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>8</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD and row &lt; &gt; open_row )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>7</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR and row &lt; &gt; open_row )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>7</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD_AP and row &lt; &gt; open_row )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>7</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR_AP and row &lt; &gt; open_row )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>7</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD and row = open_row and sinceACT &lt; tRCD )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>1</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR and row = open_row and sinceACT &lt; tRCD )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>1</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD_AP and row = open_row and sinceACT &lt; tRCD )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>1</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR_AP and row = open_row and sinceACT &lt; tRCD )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>1</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_PRE and sinceACT &lt; tRAS )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>2</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_PRE and sinceACT &gt;= tRAS and sinceRD &lt; tRTP )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>3</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_PRE and sinceACT &gt;= tRAS and sinceRD &gt;= tRTP and sinceWR &lt; tWR )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>4</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD and row = open_row and sinceACT &gt;= tRCD )</Condition>
+				<Expressions>
+					<VarName>sinceRD</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>open</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR and row = open_row and sinceACT &gt;= tRCD )</Condition>
+				<Expressions>
+					<VarName>sinceWR</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_RD_AP and row = open_row and sinceACT &gt;= tRCD )</Condition>
+				<Expressions>
+					<VarName>sinceRD</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sincePRE</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>open_row</VarName>
+					<Value>- 1</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_WR_AP and row = open_row and sinceACT &gt;= tRCD )</Condition>
+				<Expressions>
+					<VarName>sinceWR</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sincePRE</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>open_row</VarName>
+					<Value>- 1</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>open</Source>
+				<Destination>closed</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_PRE and sinceACT &gt;= tRAS and sinceRD &gt;= tRTP and sinceWR &gt;= tWR )</Condition>
+				<Expressions>
+					<VarName>sincePRE</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>open_row</VarName>
+					<Value>- 1</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+		</Machine>
+	</Policy>
+</EnforcedFunction>

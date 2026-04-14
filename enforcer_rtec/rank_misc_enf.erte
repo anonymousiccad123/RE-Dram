@@ -1,0 +1,110 @@
+function rank_misc_enf;
+// Rank-level enforcer for command-stream spacing and refresh exclusion windows.
+// One instance per rank.
+
+interface of rank_misc_enf {
+    in uint8_t  cmd_type;   // 0=NOP,1=ACT,2=RD,3=WR,4=PRE,5=RD_AP,6=WR_AP,7=REFB,8=REF
+    in bool     cmd_valid;
+    in uint16_t bankgroup;
+    in uint16_t bank;
+    out bool    cmd_allowed;
+    out uint8_t violation_code; // 31=tCCD,32=tWTR,33=tRTW,41=tREFI,42=tRFC,43=tRFCb,44=tREFIb
+}
+
+policy rankmisc of rank_misc_enf {
+    internals {
+        // Turnaround and burst-spacing constraints.
+        uint16_t tCCD_S := 4;
+        uint16_t tCCD_L := 6;
+        uint16_t tWTR_S := 4;
+        uint16_t tWTR_L := 6;
+        uint16_t tRTW   := 8;
+
+        // Refresh windows.
+        uint16_t tREFI  := 7800;
+        uint16_t tRFC   := 350;
+        uint16_t tRFCb  := 160;
+        uint16_t tREFIb := 1950;
+
+        dtimer_t sinceLastRD := 1000000;
+        dtimer_t sinceLastWR := 1000000;
+        dtimer_t sinceLastREF := 1000000;
+        dtimer_t sinceLastREFB := 1000000;
+
+        bool have_last_rd := false;
+        bool have_last_wr := false;
+        bool have_last_refb := false;
+
+        uint16_t last_rd_bg := 0;
+        uint16_t last_wr_bg := 0;
+        uint16_t last_refb_bg := 0;
+        uint16_t last_refb_bank := 0;
+
+        uint8_t CMD_NOP   := 0;
+        uint8_t CMD_ACT   := 1;
+        uint8_t CMD_RD    := 2;
+        uint8_t CMD_WR    := 3;
+        uint8_t CMD_PRE   := 4;
+        uint8_t CMD_RD_AP := 5;
+        uint8_t CMD_WR_AP := 6;
+        uint8_t CMD_REFB  := 7;
+        uint8_t CMD_REF   := 8;
+    }
+
+    states {
+        s0 {
+            // Default: allow NOP/empty proposals.
+            -> s0 on (!cmd_valid) : cmd_allowed := true, violation_code := 0;
+            -> s0 on (cmd_valid && cmd_type = CMD_NOP) : cmd_allowed := true, violation_code := 0;
+
+            // P9: refresh interval and exclusion windows.
+            -> s0 on (cmd_valid && cmd_type = CMD_REF && sinceLastREF < tREFI)
+                : cmd_allowed := false, violation_code := 41;
+
+            -> s0 on (cmd_valid && (cmd_type = CMD_ACT || cmd_type = CMD_RD || cmd_type = CMD_WR || cmd_type = CMD_PRE || cmd_type = CMD_RD_AP || cmd_type = CMD_WR_AP) && sinceLastREF < tRFC)
+                : cmd_allowed := false, violation_code := 42;
+
+            -> s0 on (cmd_valid && cmd_type = CMD_REFB && have_last_refb && bankgroup = last_refb_bg && bank = last_refb_bank && sinceLastREFB < tREFIb)
+                : cmd_allowed := false, violation_code := 44;
+
+            -> s0 on (cmd_valid && (cmd_type = CMD_ACT || cmd_type = CMD_RD || cmd_type = CMD_WR || cmd_type = CMD_PRE || cmd_type = CMD_RD_AP || cmd_type = CMD_WR_AP) && have_last_refb && bankgroup = last_refb_bg && bank = last_refb_bank && sinceLastREFB < tRFCb)
+                : cmd_allowed := false, violation_code := 43;
+
+            // P8: read/write spacing and turnaround checks.
+            -> s0 on (cmd_valid && (cmd_type = CMD_RD || cmd_type = CMD_RD_AP) && have_last_rd && bankgroup = last_rd_bg && sinceLastRD < tCCD_L)
+                : cmd_allowed := false, violation_code := 31;
+            -> s0 on (cmd_valid && (cmd_type = CMD_RD || cmd_type = CMD_RD_AP) && have_last_rd && bankgroup <> last_rd_bg && sinceLastRD < tCCD_S)
+                : cmd_allowed := false, violation_code := 31;
+
+            -> s0 on (cmd_valid && (cmd_type = CMD_WR || cmd_type = CMD_WR_AP) && have_last_wr && bankgroup = last_wr_bg && sinceLastWR < tCCD_L)
+                : cmd_allowed := false, violation_code := 31;
+            -> s0 on (cmd_valid && (cmd_type = CMD_WR || cmd_type = CMD_WR_AP) && have_last_wr && bankgroup <> last_wr_bg && sinceLastWR < tCCD_S)
+                : cmd_allowed := false, violation_code := 31;
+
+            -> s0 on (cmd_valid && (cmd_type = CMD_RD || cmd_type = CMD_RD_AP) && have_last_wr && bankgroup = last_wr_bg && sinceLastWR < tWTR_L)
+                : cmd_allowed := false, violation_code := 32;
+            -> s0 on (cmd_valid && (cmd_type = CMD_RD || cmd_type = CMD_RD_AP) && have_last_wr && bankgroup <> last_wr_bg && sinceLastWR < tWTR_S)
+                : cmd_allowed := false, violation_code := 32;
+
+            -> s0 on (cmd_valid && (cmd_type = CMD_WR || cmd_type = CMD_WR_AP) && have_last_rd && sinceLastRD < tRTW)
+                : cmd_allowed := false, violation_code := 33;
+
+            // Allowed read/write/refresh commands.
+            -> s0 on (cmd_valid && (cmd_type = CMD_RD || cmd_type = CMD_RD_AP))
+                : sinceLastRD := 0, last_rd_bg := bankgroup, have_last_rd := true, cmd_allowed := true, violation_code := 0;
+
+            -> s0 on (cmd_valid && (cmd_type = CMD_WR || cmd_type = CMD_WR_AP))
+                : sinceLastWR := 0, last_wr_bg := bankgroup, have_last_wr := true, cmd_allowed := true, violation_code := 0;
+
+            -> s0 on (cmd_valid && cmd_type = CMD_REF)
+                : sinceLastREF := 0, cmd_allowed := true, violation_code := 0;
+
+            -> s0 on (cmd_valid && cmd_type = CMD_REFB)
+                : sinceLastREFB := 0, last_refb_bg := bankgroup, last_refb_bank := bank, have_last_refb := true, cmd_allowed := true, violation_code := 0;
+
+            // Other commands are allowed by this policy.
+            -> s0 on (cmd_valid && (cmd_type = CMD_ACT || cmd_type = CMD_PRE))
+                : cmd_allowed := true, violation_code := 0;
+        }
+    }
+}

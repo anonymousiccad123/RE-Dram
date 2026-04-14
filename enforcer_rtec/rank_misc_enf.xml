@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EnforcedFunction Name="rank_misc_enf">
+	<Interface>
+		<Input Name="cmd_type" Type="uint8_t" Constant="false" Comment=""></Input>
+		<Input Name="cmd_valid" Type="bool" Constant="false" Comment=""></Input>
+		<Input Name="bankgroup" Type="uint16_t" Constant="false" Comment=""></Input>
+		<Input Name="bank" Type="uint16_t" Constant="false" Comment=""></Input>
+		<Output Name="cmd_allowed" Type="bool" Constant="false" Comment=""></Output>
+		<Output Name="violation_code" Type="uint8_t" Constant="false" Comment=""></Output>
+	</Interface>
+	<Policy Name="rankmisc">
+		<InternalVars>
+			<VarDeclaration Name="tCCD_S" Type="uint16_t" Constant="false" InitialValue="4" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tCCD_L" Type="uint16_t" Constant="false" InitialValue="6" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tWTR_S" Type="uint16_t" Constant="false" InitialValue="4" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tWTR_L" Type="uint16_t" Constant="false" InitialValue="6" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRTW" Type="uint16_t" Constant="false" InitialValue="8" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tREFI" Type="uint16_t" Constant="false" InitialValue="7800" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRFC" Type="uint16_t" Constant="false" InitialValue="350" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRFCb" Type="uint16_t" Constant="false" InitialValue="160" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tREFIb" Type="uint16_t" Constant="false" InitialValue="1950" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceLastRD" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceLastWR" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceLastREF" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceLastREFB" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="have_last_rd" Type="bool" Constant="false" InitialValue="false" Comment=""></VarDeclaration>
+			<VarDeclaration Name="have_last_wr" Type="bool" Constant="false" InitialValue="false" Comment=""></VarDeclaration>
+			<VarDeclaration Name="have_last_refb" Type="bool" Constant="false" InitialValue="false" Comment=""></VarDeclaration>
+			<VarDeclaration Name="last_rd_bg" Type="uint16_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="last_wr_bg" Type="uint16_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="last_refb_bg" Type="uint16_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="last_refb_bank" Type="uint16_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_NOP" Type="uint8_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_ACT" Type="uint8_t" Constant="false" InitialValue="1" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_RD" Type="uint8_t" Constant="false" InitialValue="2" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_WR" Type="uint8_t" Constant="false" InitialValue="3" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_PRE" Type="uint8_t" Constant="false" InitialValue="4" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_RD_AP" Type="uint8_t" Constant="false" InitialValue="5" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_WR_AP" Type="uint8_t" Constant="false" InitialValue="6" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_REFB" Type="uint8_t" Constant="false" InitialValue="7" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_REF" Type="uint8_t" Constant="false" InitialValue="8" Comment=""></VarDeclaration>
+		</InternalVars>
+		<Machine>
+			<PState>s0</PState>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( !cmd_valid )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_NOP )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_REF and sinceLastREF &lt; tREFI )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>41</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_ACT or cmd_type = CMD_RD or cmd_type = CMD_WR or cmd_type = CMD_PRE or cmd_type = CMD_RD_AP or cmd_type = CMD_WR_AP ) and sinceLastREF &lt; tRFC )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>42</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_REFB and have_last_refb and bankgroup = last_refb_bg and bank = last_refb_bank and sinceLastREFB &lt; tREFIb )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>44</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_ACT or cmd_type = CMD_RD or cmd_type = CMD_WR or cmd_type = CMD_PRE or cmd_type = CMD_RD_AP or cmd_type = CMD_WR_AP ) and have_last_refb and bankgroup = last_refb_bg and bank = last_refb_bank and sinceLastREFB &lt; tRFCb )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>43</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_RD or cmd_type = CMD_RD_AP ) and have_last_rd and bankgroup = last_rd_bg and sinceLastRD &lt; tCCD_L )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>31</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_RD or cmd_type = CMD_RD_AP ) and have_last_rd and bankgroup &lt; &gt; last_rd_bg and sinceLastRD &lt; tCCD_S )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>31</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_WR or cmd_type = CMD_WR_AP ) and have_last_wr and bankgroup = last_wr_bg and sinceLastWR &lt; tCCD_L )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>31</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_WR or cmd_type = CMD_WR_AP ) and have_last_wr and bankgroup &lt; &gt; last_wr_bg and sinceLastWR &lt; tCCD_S )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>31</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_RD or cmd_type = CMD_RD_AP ) and have_last_wr and bankgroup = last_wr_bg and sinceLastWR &lt; tWTR_L )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>32</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_RD or cmd_type = CMD_RD_AP ) and have_last_wr and bankgroup &lt; &gt; last_wr_bg and sinceLastWR &lt; tWTR_S )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>32</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_WR or cmd_type = CMD_WR_AP ) and have_last_rd and sinceLastRD &lt; tRTW )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>33</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_RD or cmd_type = CMD_RD_AP ) )</Condition>
+				<Expressions>
+					<VarName>sinceLastRD</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_rd_bg</VarName>
+					<Value>bankgroup</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>have_last_rd</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_WR or cmd_type = CMD_WR_AP ) )</Condition>
+				<Expressions>
+					<VarName>sinceLastWR</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_wr_bg</VarName>
+					<Value>bankgroup</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>have_last_wr</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_REF )</Condition>
+				<Expressions>
+					<VarName>sinceLastREF</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_REFB )</Condition>
+				<Expressions>
+					<VarName>sinceLastREFB</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_refb_bg</VarName>
+					<Value>bankgroup</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_refb_bank</VarName>
+					<Value>bank</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>have_last_refb</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and ( cmd_type = CMD_ACT or cmd_type = CMD_PRE ) )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+		</Machine>
+	</Policy>
+</EnforcedFunction>

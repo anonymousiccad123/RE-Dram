@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EnforcedFunction Name="rank_act_enf">
+	<Interface>
+		<Input Name="cmd_type" Type="uint8_t" Constant="false" Comment=""></Input>
+		<Input Name="cmd_valid" Type="bool" Constant="false" Comment=""></Input>
+		<Input Name="bankgroup" Type="uint16_t" Constant="false" Comment=""></Input>
+		<Input Name="bank" Type="uint16_t" Constant="false" Comment=""></Input>
+		<Output Name="cmd_allowed" Type="bool" Constant="false" Comment=""></Output>
+		<Output Name="violation_code" Type="uint8_t" Constant="false" Comment=""></Output>
+	</Interface>
+	<Policy Name="actrank">
+		<InternalVars>
+			<VarDeclaration Name="tRRD_S" Type="uint16_t" Constant="false" InitialValue="4" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tRRD_L" Type="uint16_t" Constant="false" InitialValue="6" Comment=""></VarDeclaration>
+			<VarDeclaration Name="tFAW" Type="uint16_t" Constant="false" InitialValue="16" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceLastACT" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceACT0" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceACT1" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceACT2" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="sinceACT3" Type="dtimer_t" Constant="false" InitialValue="1000000" Comment=""></VarDeclaration>
+			<VarDeclaration Name="have_last" Type="bool" Constant="false" InitialValue="false" Comment=""></VarDeclaration>
+			<VarDeclaration Name="last_bg" Type="uint16_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="last_bank" Type="uint16_t" Constant="false" InitialValue="0" Comment=""></VarDeclaration>
+			<VarDeclaration Name="CMD_ACT" Type="uint8_t" Constant="false" InitialValue="1" Comment=""></VarDeclaration>
+		</InternalVars>
+		<Machine>
+			<PState>s0</PState>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( !cmd_valid )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type &lt; &gt; CMD_ACT )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sinceACT3 &lt; tFAW )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>22</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sinceACT3 &gt;= tFAW and have_last and bankgroup = last_bg and sinceLastACT &lt; tRRD_L )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>21</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sinceACT3 &gt;= tFAW and have_last and bankgroup &lt; &gt; last_bg and sinceLastACT &lt; tRRD_S )</Condition>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>false</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>21</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sinceACT3 &gt;= tFAW and !have_last )</Condition>
+				<Expressions>
+					<VarName>sinceLastACT</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT3</VarName>
+					<Value>sinceACT2</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT2</VarName>
+					<Value>sinceACT1</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT1</VarName>
+					<Value>sinceACT0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT0</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_bg</VarName>
+					<Value>bankgroup</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_bank</VarName>
+					<Value>bank</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>have_last</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sinceACT3 &gt;= tFAW and have_last and bankgroup = last_bg and sinceLastACT &gt;= tRRD_L )</Condition>
+				<Expressions>
+					<VarName>sinceLastACT</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT3</VarName>
+					<Value>sinceACT2</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT2</VarName>
+					<Value>sinceACT1</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT1</VarName>
+					<Value>sinceACT0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT0</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_bg</VarName>
+					<Value>bankgroup</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_bank</VarName>
+					<Value>bank</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>have_last</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+			<PTransition>
+				<Source>s0</Source>
+				<Destination>s0</Destination>
+				<Condition>( cmd_valid and cmd_type = CMD_ACT and sinceACT3 &gt;= tFAW and have_last and bankgroup &lt; &gt; last_bg and sinceLastACT &gt;= tRRD_S )</Condition>
+				<Expressions>
+					<VarName>sinceLastACT</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT3</VarName>
+					<Value>sinceACT2</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT2</VarName>
+					<Value>sinceACT1</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT1</VarName>
+					<Value>sinceACT0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>sinceACT0</VarName>
+					<Value>0</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_bg</VarName>
+					<Value>bankgroup</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>last_bank</VarName>
+					<Value>bank</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>have_last</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>cmd_allowed</VarName>
+					<Value>true</Value>
+				</Expressions>
+				<Expressions>
+					<VarName>violation_code</VarName>
+					<Value>0</Value>
+				</Expressions>
+			</PTransition>
+		</Machine>
+	</Policy>
+</EnforcedFunction>

@@ -1,0 +1,107 @@
+function bank_cmd_enf;
+// Single-bank runtime enforcer for JEDEC same-bank timing + basic sequence safety.
+// One instance of this enforcer should be created per physical bank.
+// Adapter code maps commands to their bank instance.
+
+interface of bank_cmd_enf {
+    in uint8_t  cmd_type;   // 0 = NOP, 1=ACT,2=RD,3=WR,4=PRE,5=RD_AP,6=WR_AP
+    in bool     cmd_valid;  // proposed command valid flag
+    in int32_t  row;        // row associated with the command (ACT/RD/WR)
+    out bool    cmd_allowed; // output: is the command allowed?
+    out uint8_t violation_code; // 0=none, 1=tRCD,2=tRAS,3=tRTP,4=tWR,5=tRP,6=tRC,7=WRONG_ROW,8=NEED_PRE,9=ILLEGAL
+}
+
+policy samebank of bank_cmd_enf {
+    internals {
+        // JEDEC timing parameters (cycles) overridden from DRAMsim3 Config
+        uint16_t tRCD := 12;
+        uint16_t tRAS := 28;
+        uint16_t tRP  := 12;
+        uint16_t tRC  := 40; // typically tRAS + tRP
+        uint16_t tWR  := 12;
+        uint16_t tRTP := 8;
+
+        // Per-bank timers (dtimer_t is incremented by easy-rte each tick)
+        // Initialise to a large value so initial ACT/PRE constraints don't block startup.
+        dtimer_t sinceACT := 1000000;
+        dtimer_t sinceRD  := 1000000;
+        dtimer_t sinceWR  := 1000000;
+        dtimer_t sincePRE := 1000000;
+
+        // Open-row tracking
+        int32_t open_row := -1;
+
+        // Command constants
+        uint8_t CMD_ACT := 1;
+        uint8_t CMD_RD  := 2;
+        uint8_t CMD_WR  := 3;
+        uint8_t CMD_PRE := 4;
+        uint8_t CMD_RD_AP := 5;  // READ with auto-precharge
+        uint8_t CMD_WR_AP := 6;  // WRITE with auto-precharge
+    }
+
+    states {
+        closed {
+            // Default allow when nothing proposed (or NOP)
+            -> closed on (!cmd_valid) : cmd_allowed := true, violation_code := 0;
+            -> closed on (cmd_valid && cmd_type = 0) : cmd_allowed := true, violation_code := 0;
+
+            // Illegal while closed
+            -> closed on (cmd_valid && cmd_type = CMD_RD) : cmd_allowed := false, violation_code := 9;
+            -> closed on (cmd_valid && cmd_type = CMD_WR) : cmd_allowed := false, violation_code := 9;
+            -> closed on (cmd_valid && cmd_type = CMD_RD_AP) : cmd_allowed := false, violation_code := 9;
+            -> closed on (cmd_valid && cmd_type = CMD_WR_AP) : cmd_allowed := false, violation_code := 9;
+            -> closed on (cmd_valid && cmd_type = CMD_PRE) : cmd_allowed := false, violation_code := 9;
+
+            // ACT blocked by tRP / tRC
+            -> closed on (cmd_valid && cmd_type = CMD_ACT && sincePRE < tRP) : cmd_allowed := false, violation_code := 5;
+            -> closed on (cmd_valid && cmd_type = CMD_ACT && sincePRE >= tRP && sinceACT < tRC) : cmd_allowed := false, violation_code := 6;
+
+            // ACT allowed
+            -> open on (cmd_valid && cmd_type = CMD_ACT && sincePRE >= tRP && sinceACT >= tRC)
+                : sinceACT := 0, open_row := row, cmd_allowed := true, violation_code := 0;
+        }
+
+        open {
+            // Default allow when nothing proposed (or NOP)
+            -> open on (!cmd_valid) : cmd_allowed := true, violation_code := 0;
+            -> open on (cmd_valid && cmd_type = 0) : cmd_allowed := true, violation_code := 0;
+
+            // ACT requires PRE first
+            -> open on (cmd_valid && cmd_type = CMD_ACT) : cmd_allowed := false, violation_code := 8;
+
+            // Wrong-row checks
+            -> open on (cmd_valid && cmd_type = CMD_RD && row <> open_row) : cmd_allowed := false, violation_code := 7;
+            -> open on (cmd_valid && cmd_type = CMD_WR && row <> open_row) : cmd_allowed := false, violation_code := 7;
+            -> open on (cmd_valid && cmd_type = CMD_RD_AP && row <> open_row) : cmd_allowed := false, violation_code := 7;
+            -> open on (cmd_valid && cmd_type = CMD_WR_AP && row <> open_row) : cmd_allowed := false, violation_code := 7;
+
+            // tRCD
+            -> open on (cmd_valid && cmd_type = CMD_RD && row = open_row && sinceACT < tRCD) : cmd_allowed := false, violation_code := 1;
+            -> open on (cmd_valid && cmd_type = CMD_WR && row = open_row && sinceACT < tRCD) : cmd_allowed := false, violation_code := 1;
+            -> open on (cmd_valid && cmd_type = CMD_RD_AP && row = open_row && sinceACT < tRCD) : cmd_allowed := false, violation_code := 1;
+            -> open on (cmd_valid && cmd_type = CMD_WR_AP && row = open_row && sinceACT < tRCD) : cmd_allowed := false, violation_code := 1;
+
+            // PRE constraints
+            -> open on (cmd_valid && cmd_type = CMD_PRE && sinceACT < tRAS) : cmd_allowed := false, violation_code := 2;
+            -> open on (cmd_valid && cmd_type = CMD_PRE && sinceACT >= tRAS && sinceRD < tRTP) : cmd_allowed := false, violation_code := 3;
+            -> open on (cmd_valid && cmd_type = CMD_PRE && sinceACT >= tRAS && sinceRD >= tRTP && sinceWR < tWR) : cmd_allowed := false, violation_code := 4;
+
+            // Allowed RD/WR
+            -> open on (cmd_valid && cmd_type = CMD_RD && row = open_row && sinceACT >= tRCD)
+                : sinceRD := 0, cmd_allowed := true, violation_code := 0;
+            -> open on (cmd_valid && cmd_type = CMD_WR && row = open_row && sinceACT >= tRCD)
+                : sinceWR := 0, cmd_allowed := true, violation_code := 0;
+
+            // Auto-precharge
+            -> closed on (cmd_valid && cmd_type = CMD_RD_AP && row = open_row && sinceACT >= tRCD)
+                : sinceRD := 0, sincePRE := 0, open_row := -1, cmd_allowed := true, violation_code := 0;
+            -> closed on (cmd_valid && cmd_type = CMD_WR_AP && row = open_row && sinceACT >= tRCD)
+                : sinceWR := 0, sincePRE := 0, open_row := -1, cmd_allowed := true, violation_code := 0;
+
+            // PRE allowed
+            -> closed on (cmd_valid && cmd_type = CMD_PRE && sinceACT >= tRAS && sinceRD >= tRTP && sinceWR >= tWR)
+                : sincePRE := 0, open_row := -1, cmd_allowed := true, violation_code := 0;
+        }
+    }
+}

@@ -1,0 +1,63 @@
+function rank_act_enf;
+// Rank-level enforcer for ACT sequencing constraints across banks.
+// One instance per rank.
+
+interface of rank_act_enf {
+    in uint8_t  cmd_type;   // 0=NOP, 1=ACT
+    in bool     cmd_valid;
+    in uint16_t bankgroup;
+    in uint16_t bank;
+    out bool    cmd_allowed;
+    out uint8_t violation_code; // 0=none, 21=tRRD, 22=tFAW
+}
+
+policy actrank of rank_act_enf {
+    internals {
+        uint16_t tRRD_S := 4;
+        uint16_t tRRD_L := 6;
+        uint16_t tFAW   := 16;
+
+        // Initialise to a large value so initial ACT constraints don't block startup.
+        dtimer_t sinceLastACT := 1000000;
+        dtimer_t sinceACT0 := 1000000;
+        dtimer_t sinceACT1 := 1000000;
+        dtimer_t sinceACT2 := 1000000;
+        dtimer_t sinceACT3 := 1000000;
+
+        bool     have_last := false;
+        uint16_t last_bg := 0;
+        uint16_t last_bank := 0;
+
+        uint8_t CMD_ACT := 1;
+    }
+
+    states {
+        s0 {
+            // Default: allow anything that's not an ACT
+            -> s0 on (!cmd_valid) : cmd_allowed := true, violation_code := 0;
+            -> s0 on (cmd_valid && cmd_type <> CMD_ACT) : cmd_allowed := true, violation_code := 0;
+
+            // ACT blocked by tFAW window
+            -> s0 on (cmd_valid && cmd_type = CMD_ACT && sinceACT3 < tFAW)
+                : cmd_allowed := false, violation_code := 22;
+
+            // ACT blocked by tRRD
+            -> s0 on (cmd_valid && cmd_type = CMD_ACT && sinceACT3 >= tFAW && have_last && bankgroup = last_bg && sinceLastACT < tRRD_L)
+                : cmd_allowed := false, violation_code := 21;
+            -> s0 on (cmd_valid && cmd_type = CMD_ACT && sinceACT3 >= tFAW && have_last && bankgroup <> last_bg && sinceLastACT < tRRD_S)
+                : cmd_allowed := false, violation_code := 21;
+
+            // ACT allowed (first ACT)
+            -> s0 on (cmd_valid && cmd_type = CMD_ACT && sinceACT3 >= tFAW && !have_last)
+                : sinceLastACT := 0, sinceACT3 := sinceACT2, sinceACT2 := sinceACT1, sinceACT1 := sinceACT0, sinceACT0 := 0, last_bg := bankgroup, last_bank := bank, have_last := true, cmd_allowed := true, violation_code := 0;
+
+            // ACT allowed (have_last, same bankgroup)
+            -> s0 on (cmd_valid && cmd_type = CMD_ACT && sinceACT3 >= tFAW && have_last && bankgroup = last_bg && sinceLastACT >= tRRD_L)
+                : sinceLastACT := 0, sinceACT3 := sinceACT2, sinceACT2 := sinceACT1, sinceACT1 := sinceACT0, sinceACT0 := 0, last_bg := bankgroup, last_bank := bank, have_last := true, cmd_allowed := true, violation_code := 0;
+
+            // ACT allowed (have_last, different bankgroup)
+            -> s0 on (cmd_valid && cmd_type = CMD_ACT && sinceACT3 >= tFAW && have_last && bankgroup <> last_bg && sinceLastACT >= tRRD_S)
+                : sinceLastACT := 0, sinceACT3 := sinceACT2, sinceACT2 := sinceACT1, sinceACT1 := sinceACT0, sinceACT0 := 0, last_bg := bankgroup, last_bank := bank, have_last := true, cmd_allowed := true, violation_code := 0;
+        }
+    }
+}
